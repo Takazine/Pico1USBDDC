@@ -64,6 +64,7 @@
 #define LED_FS_44100_PIN (17)
 #define LED_FS_48000_PIN (16)
 #define LED_FS_88200_96000_PIN (25)
+#define MUTE_PIN (7)
 
 // Upsampler control
 // Core0 ratio is for 48k family; 96k uses /2, 192k uses /4 (min 1).

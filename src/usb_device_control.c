@@ -570,11 +570,8 @@ static void audio_cmd_packet(struct usb_endpoint *ep)
 			{
 			case FEATURE_MUTE_CONTROL:
 			{
-				audio_state.mute = buffer->data[0];
-				if (audio_state.mute == true)
-				{
-					volume_control(); // ミュート状態にするために音量制御関数を呼び出す
-				}
+				audio_state.mute = (buffer->data[0] != 0);
+				volume_control();
 				break;
 			}
 			case FEATURE_VOLUME_CONTROL:

@@ -299,7 +299,12 @@ int main(void)
 #endif
 
 	usb_sound_card_init();
-	sleep_ms(100);
+	sleep_ms(50);
+    
+    //MUTE PIN = 0
+    gpio_init(MUTE_PIN);
+    gpio_set_dir(MUTE_PIN, GPIO_OUT);
+    gpio_put(MUTE_PIN, 0);
 
 	// watchdog_enable(50, 1);
 
@@ -345,7 +350,7 @@ int main(void)
 
 		if (TEST_MODE)
 			gpio_put(TEST_PIN1, true);
-		upsampling_process_core0();
+			upsampling_process_core0();
 		if (TEST_MODE)
 			gpio_put(TEST_PIN1, false);
 
@@ -368,7 +373,7 @@ int main(void)
 				}
 			}
 		}
-
+		
 #if USE_ESS_DAC
 		bool ess_pending = (i2c_ringbuf_get_size_using(&i2c_ringbuffer0) > 0) || i2c_dma_is_busy();
 #else
