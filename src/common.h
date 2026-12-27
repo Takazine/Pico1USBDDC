@@ -181,13 +181,13 @@
 #define CORE1_PROCESS_US (2000)
 
 // エンドポイントバッファサイズ((96+1)kHz*1ms=97以上あればよい)
-#define SIZE_EP_BUFFER (512)
+#define SIZE_EP_BUFFER (384)
 
 // アップサンプリングバッファサイズ
 #if ENABLE_SRC
 #define SIZE_UPSAMPLE_CORE0 (8192) // Previous SRC queue capacity, samples per channel
 #else
-#define SIZE_UPSAMPLE_CORE0 (SIZE_EP_BUFFER * 4) // Core0-to-Core1 buffer, samples per channel
+#define SIZE_UPSAMPLE_CORE0 (SIZE_EP_BUFFER * 2) // Core0-to-Core1 buffer, samples per channel
 #endif
 
 // DMA転送バッファサイズ 3以上あればよい

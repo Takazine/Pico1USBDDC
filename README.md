@@ -6,17 +6,18 @@
 
 ## 🔍 概要
 
-本デバイスは、PCなどのUSBホストからオーディオ信号を受け取り、入力と同じサンプルレートのままDACへ出力するUSB-DDCです。RP2040のデュアルコア、DMA、PIOを使用し、Core0/Core1間の2段リングバッファでデータを受け渡します。
+本デバイスは、PCなどのUSBホストからオーディオ信号を受け取り、入力と同じサンプルレートのままDACへ出力するUSB-DDCです。RP2040のデュアルコア、Core0がUSB入力、Core1はDMA-PIO出力と作業を分担しています。
 
 ---
 
 ## ✨ 特長
 
 - USB Audio Class 1.0 準拠（OS標準ドライバで動作）
-- SRC（アップサンプリング/フィルタ処理）なしの低負荷データ経路
+- SRC（アップサンプリング/フィルタ処理）なしの低負荷動作
 - ステレオ PCM 入力（16bit / 24bit）
-- フラクショナルN PLLの影響を排除した低ジッターI2S出力
-- MCLK出力（44.1/48kHz時256fs、88.2/96KHz時128fs）
+- クロック系を最適化し、フラクショナルN PLLの影響を排除した低ジッターI2S出力
+- MCLK出力（Combo384ライク動作：44.1/48kHz時256fs、88.2/96KHz時128fs） 
+- MUTE出力（Combo384ライク動作：LでMUTE解除） 
 
 ---
 
@@ -45,10 +46,10 @@
 - **MCLK追加と低ジッター化**\
     Sysclock最適化によりフラクショナルN PLLの影響を排除して44.1KHz系のジッターを低減
 
-    - **Before**  \
+    - **Before**（RP2350/336MHz動作）  \
       <img src="image/RP2350_i2s.jpg" alt="RP2350 I2S" width="75%"> 
 
-    - **After**  \
+    - **After**（RP2040/88.2MHz動作） \
       <img src="image/RP2040_i2s.jpg" alt="RP2040 I2S" width="75%"> 
 
 ---
@@ -101,22 +102,17 @@
 - **I2S**  
   - I2S MCLK : GP2 (44.1/48kHz: fs x 256, 88.2/96kHz: fs x 128) 
   - I2S DATA : GP26 
-  - I2S BCLK : GP27 
+  - I2S BCK   : GP27 
   - I2S LRCK : GP28 (I2S_SIDESET_BASE + 1)  
-    <img src="image/XIAO_RP2040_PIN.png" alt="RP2040 PORT" width="50%"> 
+    <img src="image/XIAO_RP2040_PIN_02.png" alt="RP2040 PORT" width="50%"> 
+
+- **MUTE** 
+  - MUTE PIN : GP7  LでMUTE解除（Combo384仕様）
 
 - **サンプルレート表示LED**  
-  - GP17 : 44.1kHz  
-  - GP16 : 48kHz  
-  - GP25 : 88.2kHz / 96kHz  
-
-- **I2C** (現在はDisable)
-  - SDA : GP6
-  - SCL : GP7
-
-- **DAC ENABLE** (現在ははDisable)
-  - DAC ENABLE PIN : GP5
-
+  - GP17 : 44.1kHz系 （赤） 
+  - GP16 : 48kHz系   （緑） 
+  - GP25 : 88.2/96kHz（青） 
 
 
 ---

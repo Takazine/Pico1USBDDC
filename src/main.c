@@ -120,17 +120,20 @@ static void core0_timer_set_period(uint32_t period_us)
 bool __not_in_flash_func(core0_timer_callback)(struct repeating_timer *t)
 {
 	// ES9038Q2Mの周波数切り替え時のノイズ対策
-	if (USE_ESS_DAC && KIND_ESS_DAC == ES9038Q2M && get_ess_dac_mute())
-	{
+//	if (USE_ESS_DAC && KIND_ESS_DAC == ES9038Q2M && get_ess_dac_mute())
+//	{
 		if (enable_output)
 		{
-			int64_t elapsed_us = absolute_time_diff_us(time_start_output, get_absolute_time());
-			if (elapsed_us > TIME_ES9038Q2M_DEPOP_USEC)
-			{
-				ess_dac_unmute();
-			}
+		   gpio_put(MUTE_PIN, 0);
+			//			int64_t elapsed_us = absolute_time_diff_us(time_start_output, get_absolute_time());
+//			if (elapsed_us > TIME_ES9038Q2M_DEPOP_USEC)
+//			{
+//				ess_dac_unmute();
+//			}
+		}else {
+			gpio_put(MUTE_PIN, 1);
 		}
-	}
+//	}
 
 	// Absolute-time gate: housekeeping runs every CORE0_HOUSEKEEPING_US
 	// (500ms, identical to the original 2000 ticks * 250us) regardless of
