@@ -16,17 +16,16 @@
 #include "transmit_to_dac.h"
 #include "nonblocking_i2c.h"
 
-static void set_sys_clock_44k_family(uint32_t freq_khz)
+static void configure_sys_clock_pll(uint refdiv, uint32_t vco_hz, uint post_div1, uint post_div2)
 {
-	const uint32_t vco_hz = freq_khz * 10000u;
-	const uint32_t sys_hz = vco_hz / 10u;
+	const uint32_t sys_hz = vco_hz / (post_div1 * post_div2);
 
 	// Keep clk_sys and peripherals on PLL_USB while reconfiguring PLL_SYS.
 	clock_configure_undivided(clk_sys,
 		CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX,
 		CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB,
 		USB_CLK_HZ);
-	pll_init(pll_sys, 2, vco_hz, 5, 2);
+	pll_init(pll_sys, refdiv, vco_hz, post_div1, post_div2);
 	clock_configure_undivided(clk_ref,
 		CLOCKS_CLK_REF_CTRL_SRC_VALUE_XOSC_CLKSRC,
 		0,
@@ -41,6 +40,31 @@ static void set_sys_clock_44k_family(uint32_t freq_khz)
 		USB_CLK_HZ);
 }
 
+static void set_sys_clock_audio_family(uint32_t freq_khz)
+{
+	// Configure PLL_SYS directly with REFDIV=1 (12 MHz reference) for exact
+	// jitter-optimized frequencies regardless of CMake's PLL_SYS_REFDIV=2.
+	if (freq_khz == 101600u)
+	{
+		// 12 MHz * 127 / (5 * 3) = 101.600 MHz
+		configure_sys_clock_pll(1u, 1524000000u, 5u, 3u);
+	}
+	else if (freq_khz == 61440u)
+	{
+		// 12 MHz * 128 / (5 * 5) = 61.440 MHz
+		configure_sys_clock_pll(1u, 1536000000u, 5u, 5u);
+	}
+	else if (freq_khz == 88200u)
+	{
+		// Legacy 88.200 MHz: (12 MHz / 2) * 147 / (5 * 2)
+		configure_sys_clock_pll(2u, 882000000u, 5u, 2u);
+	}
+	else
+	{
+		set_sys_clock_khz(freq_khz, true);
+	}
+}
+
 void renew_cpu_clock(bool is_high_power)
 {
 #if FIXED_HIGH_POWER_MODE
@@ -49,12 +73,12 @@ void renew_cpu_clock(bool is_high_power)
 	{
 	case 48000:
 	case 96000:
-		set_sys_clock_khz(SYS_CLOCK_KHZ_48K, true);
+		set_sys_clock_audio_family(SYS_CLOCK_KHZ_48K);
 		break;
 	case 44100:
 	case 88200:
 	default:
-		set_sys_clock_44k_family(SYS_CLOCK_KHZ_44K);
+		set_sys_clock_audio_family(SYS_CLOCK_KHZ_44K);
 		break;
 	}
 #else
@@ -68,12 +92,12 @@ void renew_cpu_clock(bool is_high_power)
 		{
 			vreg_set_voltage(V_CORE_HI);
 			busy_wait_us(100);
-			set_sys_clock_khz(SYS_CLOCK_KHZ_48K, true);
+			set_sys_clock_audio_family(SYS_CLOCK_KHZ_48K);
 			busy_wait_us(50);
 		}
 		else
 		{
-			set_sys_clock_khz(SYS_CLOCK_KHZ_LP_48K, true);
+			set_sys_clock_audio_family(SYS_CLOCK_KHZ_LP_48K);
 			busy_wait_us(100);
 			vreg_set_voltage(V_CORE_LO);
 			busy_wait_us(50);
@@ -87,12 +111,12 @@ void renew_cpu_clock(bool is_high_power)
 		{
 			vreg_set_voltage(V_CORE_HI);
 			busy_wait_us(100);
-			set_sys_clock_44k_family(SYS_CLOCK_KHZ_44K);
+			set_sys_clock_audio_family(SYS_CLOCK_KHZ_44K);
 			busy_wait_us(50);
 		}
 		else
 		{
-			set_sys_clock_44k_family(SYS_CLOCK_KHZ_LP_44K);
+			set_sys_clock_audio_family(SYS_CLOCK_KHZ_LP_44K);
 			busy_wait_us(100);
 			vreg_set_voltage(V_CORE_LO);
 			busy_wait_us(50);
@@ -146,7 +170,7 @@ void renew_clock_idle_down(bool enter)
 		case 192000:
 		case 96000:
 		case 48000:
-			set_sys_clock_khz(SYS_CLOCK_KHZ_LP_48K, true);
+			set_sys_clock_audio_family(SYS_CLOCK_KHZ_LP_48K);
 			busy_wait_us(100);
 			vreg_set_voltage(V_CORE_LO);
 			busy_wait_us(50);
@@ -155,7 +179,7 @@ void renew_clock_idle_down(bool enter)
 		case 88200:
 		case 44100:
 		default:
-			set_sys_clock_44k_family(SYS_CLOCK_KHZ_LP_44K);
+			set_sys_clock_audio_family(SYS_CLOCK_KHZ_LP_44K);
 			busy_wait_us(100);
 			vreg_set_voltage(V_CORE_LO);
 			busy_wait_us(50);

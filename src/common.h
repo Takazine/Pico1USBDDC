@@ -30,9 +30,9 @@
 // User Configurable ------------------------------------------------------------------
 
 // Test mode
-#define TEST_MODE (false)
+#define TEST_MODE (true)
 #define TEST_PIN1 (1)
-#define TEST_PIN2 (2)
+#define TEST_PIN2 (0)
 
 // String Desc.
 #define MFG_NAME ("Takazine")
@@ -105,10 +105,13 @@
 
 // システムクロック
 // Previous RP2350 clock values: 336000 / 208000 kHz.
-#define SYS_CLOCK_KHZ_44K (88200)
-#define SYS_CLOCK_KHZ_48K (96000)
-#define SYS_CLOCK_KHZ_LP_44K (88200)
-#define SYS_CLOCK_KHZ_LP_48K (96000)
+// Jitter-optimized RP2040 clocks (12MHz XOSC, REFDIV=1):
+//   44.1k/88.2k: 101.600 MHz (VCO 1524MHz, PD=5x3) -> forced integer I2S div 18 / 9 (-63 ppm)
+//   48k/96k:      61.440 MHz (VCO 1536MHz, PD=5x5) -> exact integer I2S div 10 / 5 (0 ppm)
+#define SYS_CLOCK_KHZ_44K (101600)
+#define SYS_CLOCK_KHZ_48K (61440)
+#define SYS_CLOCK_KHZ_LP_44K (101600)
+#define SYS_CLOCK_KHZ_LP_48K (61440)
 
 // Core Voltage
 //#define V_CORE_HI VREG_VOLTAGE_1_50
