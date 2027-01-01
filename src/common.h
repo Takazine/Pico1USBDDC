@@ -125,7 +125,8 @@
 
 // Core Voltage
 //#define V_CORE_HI VREG_VOLTAGE_1_50
-#define V_CORE_HI VREG_VOLTAGE_1_25
+//#define V_CORE_HI VREG_VOLTAGE_1_25
+#define V_CORE_HI VREG_VOLTAGE_1_05
 #define V_CORE_LO VREG_VOLTAGE_1_05
 
 // Low-power idle (WFI) configuration
