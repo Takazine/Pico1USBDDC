@@ -70,7 +70,11 @@ struct audio_device_config
 		struct __packed
 		{
 			USB_Audio_StdDescriptor_Format_t core;
+#if ONLY_44K48K
+			USB_Audio_SampleFreq_t freqs[2]; // 44.1/48kHz対応のため配列数を2
+#else
 			USB_Audio_SampleFreq_t freqs[4]; // 44.1/48/88.2/96kHz対応のため配列数を2->4に増やす
+#endif
 		} format;
 	} as_audio;
 	struct __packed
@@ -88,7 +92,11 @@ struct audio_device_config
 		struct __packed
 		{
 			USB_Audio_StdDescriptor_Format_t core;
-			USB_Audio_SampleFreq_t freqs[4]; // <- 44.1/48/88.2/96kHz対応のため配列数を4とする
+#if ONLY_44K48K
+			USB_Audio_SampleFreq_t freqs[2]; // 44.1/48kHz
+#else
+			USB_Audio_SampleFreq_t freqs[4]; // 44.1/48/88.2/96kHz
+#endif
 		} format;
 	} as_audio_2;
 	struct __packed
@@ -204,10 +212,15 @@ static const struct audio_device_config audio_device_config =
 					.bSampleFrequencyType = count_of(audio_device_config.as_audio.format.freqs),
 				},
 				.freqs = {
+#if ONLY_44K48K
+					AUDIO_SAMPLE_FREQ(44100),
+					AUDIO_SAMPLE_FREQ(48000),
+#else
 					AUDIO_SAMPLE_FREQ(44100),
 					AUDIO_SAMPLE_FREQ(48000),
 					AUDIO_SAMPLE_FREQ(88200),
 					AUDIO_SAMPLE_FREQ(96000),
+#endif
 				},
 			},
 		},
@@ -267,7 +280,17 @@ static const struct audio_device_config audio_device_config =
 					.bBitResolution = 24, // 24bit
 					.bSampleFrequencyType = count_of(audio_device_config.as_audio_2.format.freqs),
 				},
-				.freqs = {AUDIO_SAMPLE_FREQ(44100), AUDIO_SAMPLE_FREQ(48000), AUDIO_SAMPLE_FREQ(88200), AUDIO_SAMPLE_FREQ(96000)},
+				.freqs = {
+#if ONLY_44K48K
+					AUDIO_SAMPLE_FREQ(44100),
+					AUDIO_SAMPLE_FREQ(48000),
+#else
+					AUDIO_SAMPLE_FREQ(44100),
+					AUDIO_SAMPLE_FREQ(48000),
+					AUDIO_SAMPLE_FREQ(88200),
+					AUDIO_SAMPLE_FREQ(96000),
+#endif
+				},
 			},
 		},
 		.ep1_2 = {.core = {
