@@ -12,7 +12,11 @@
 #include "common.h"
 #include "upsampling.h"
 
+#if NOS_MODE
+#define SIZE_DMA_TX_BUF ((AUDIO_FREQ_MAX / 1000 * CORE0_UP_RATIO_MAX * CORE1_UP_RATIO_MAX * 2 * CORE1_PROCESS_US) / 1000 + 256)
+#else
 #define SIZE_DMA_TX_BUF (49 * 2 * CORE0_UP_RATIO_MAX * CORE1_UP_RATIO_MAX * CORE1_PROCESS_US / 1000 + 256)
+#endif
 
 // DMA転送バッファはダブルバッファとして使うので2で十分
 #define SIZE_DMA_TX_BUF_STACK (DEPTH_DMA_TX_BUFFER)

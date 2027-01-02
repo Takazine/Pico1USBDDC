@@ -19,8 +19,20 @@
 - MCLK出力（Combo384ライク動作：44.1/48kHz時256fs、88.2/96KHz時128fs） 
 - MUTE出力（Combo384ライク動作：LでMUTE解除） 
 
----
 
+---
+## 強制 NOS mode ##
+NOS modeではCore0とCore1で零次ホールドを行い、44.1/48 kHz入力はCore0で4倍、88.2/96 kHz入力はCore0で2倍にし、Core1でさらに2倍して352.8/384 kHzで出力します
+これによりDAC-IC内部のアップサンプラーを機能させずNOS-DACと同様ののAnalog出力が得られます
+
+強制NOSモードをONするときは、ターミナルで次のコマンドを打ってからコンパイルします
+  "cmake -S . -B build -DNOS_MODE=ON"
+
+強制NOSモードをOFFするときは次のコマンドです
+  "cmake -S . -B build -DNOS_MODE=OFF" 
+
+
+---
 ## 🔈 入力仕様（USB側）
 
 | パラメータ       | 値                                |
@@ -88,6 +100,7 @@
 3. VisualStudioCodeにてCompileを行ってください (コンパイルしたファイルはbuild/srcディレクトリに生成されます)
 4. Raspberry Pi PicoのBOOTSELボタンを押しながらPCに接続してください
 5. 書き込みが完了すると自動的にOS標準のUSBオーディオデバイスとして認識されます 
+
 
 ---
 

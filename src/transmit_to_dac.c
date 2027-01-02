@@ -147,7 +147,12 @@ static void __not_in_flash_func(dma_tx_chain_service)(void)
 
 static uint32_t i2s_mclk_multiple(uint32_t sample_rate)
 {
+#if NOS_MODE
+    (void)sample_rate;
+    return 64u;
+#else
     return sample_rate > 48000u ? 128u : 256u;
+#endif
 }
 
 void reset_i2s_freq(void)
@@ -228,7 +233,7 @@ void __not_in_flash_func(pwm_wrap_handler)(void)
 // アップサンプリングに使用するメモリを静的確保
 static float from_core0_Lch[SIZE_DMA_TX_BUF / CORE1_UP_RATIO_MAX / 2];
 static float from_core0_Rch[SIZE_DMA_TX_BUF / CORE1_UP_RATIO_MAX / 2];
-#if ENABLE_SRC
+#if ENABLE_SRC || NOS_MODE
 static float upsr_core1_Lch[SIZE_DMA_TX_BUF / 2];
 static float upsr_core1_Rch[SIZE_DMA_TX_BUF / 2];
 #endif
@@ -267,7 +272,7 @@ void __not_in_flash_func(dma_tx_start)(void)
         // 入ってくるデータが枯渇した、またはDMA送信バッファに規定量以上データが蓄積されているときはデータ送信処理をしない
         if ((length > 0) && (dma_tx.using < SIZE_DMA_TX_BUF_STACK))
         {
-#if ENABLE_SRC
+#if ENABLE_SRC || NOS_MODE
             uint32_t core1_block_len = upsampling_core1_get_block_len();
             int32_t max_in_len = (int32_t)(sizeof(from_core0_Lch) / sizeof(from_core0_Lch[0]));
             int32_t transmit_ref_size = (int32_t)(audio_state.freq * get_ratio_upsampling_core0(audio_state.freq) / 1000.0f * (CORE1_PROCESS_US / 1000.0f));
@@ -276,7 +281,9 @@ void __not_in_flash_func(dma_tx_start)(void)
             if (core1_block_len > 0 && transmit_ref_size < (int32_t)core1_block_len)
                 transmit_ref_size = (int32_t)core1_block_len;
 #else
-            int32_t transmit_ref_size = (int32_t)((audio_state.freq * CORE1_PROCESS_US) / 1000000u);
+            int32_t transmit_ref_size = (int32_t)(
+                (audio_state.freq * get_ratio_upsampling_core0(audio_state.freq) * CORE1_PROCESS_US) /
+                1000000u);
 #endif
         
                         while (dma_tx.using < SIZE_DMA_TX_BUF_STACK)
@@ -288,7 +295,7 @@ void __not_in_flash_func(dma_tx_start)(void)
                     break;
 
                 int32_t chunk_len = saturation_i32(avail_len, transmit_ref_size, 0);
-#if ENABLE_SRC
+#if ENABLE_SRC && !NOS_MODE
                 if (core1_block_len > 0)
                 {
                     chunk_len = (chunk_len / (int32_t)core1_block_len) * (int32_t)core1_block_len;
@@ -302,7 +309,7 @@ void __not_in_flash_func(dma_tx_start)(void)
                 if (ringbuf_read_array_spinlock((int32_t*)from_core0_Rch, chunk_len, &buffer_upsr_data_Rch_0) < 0)
                     break;
 
-#if ENABLE_SRC
+#if ENABLE_SRC || NOS_MODE
                 int32_t out_len = (int32_t)upsampling_process_core1(from_core0_Lch, from_core0_Rch, upsr_core1_Lch, upsr_core1_Rch, (uint32_t)chunk_len);
                 if (out_len <= 0)
                     break;
@@ -315,7 +322,7 @@ void __not_in_flash_func(dma_tx_start)(void)
                 int count = 0;
                 for (int32_t i = 0; i < out_len; i++)
                 {
-#if ENABLE_SRC
+#if ENABLE_SRC || NOS_MODE
                     tx_buf[count++] = (int32_t)upsr_core1_Lch[i];
                     tx_buf[count++] = (int32_t)upsr_core1_Rch[i];
 #else

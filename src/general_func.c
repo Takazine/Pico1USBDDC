@@ -16,6 +16,7 @@
 #include "transmit_to_dac.h"
 #include "nonblocking_i2c.h"
 
+#if !NOS_MODE
 static void set_sys_clock_44k_family(uint32_t freq_khz)
 {
 	const uint32_t vco_hz = freq_khz * 10000u;
@@ -40,6 +41,7 @@ static void set_sys_clock_44k_family(uint32_t freq_khz)
 		CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB,
 		USB_CLK_HZ);
 }
+#endif
 
 void renew_cpu_clock(bool is_high_power)
 {
@@ -49,12 +51,20 @@ void renew_cpu_clock(bool is_high_power)
 	{
 	case 48000:
 	case 96000:
+#if NOS_MODE
+		set_sys_clock_pll(SYS_CLOCK_VCO_HZ_48K, SYS_CLOCK_PD1_48K, SYS_CLOCK_PD2_48K);
+#else
 		set_sys_clock_khz(SYS_CLOCK_KHZ_48K, true);
+#endif
 		break;
 	case 44100:
 	case 88200:
 	default:
+#if NOS_MODE
+		set_sys_clock_pll(SYS_CLOCK_VCO_HZ_44K, SYS_CLOCK_PD1_44K, SYS_CLOCK_PD2_44K);
+#else
 		set_sys_clock_44k_family(SYS_CLOCK_KHZ_44K);
+#endif
 		break;
 	}
 #else
@@ -155,7 +165,11 @@ void renew_clock_idle_down(bool enter)
 		case 88200:
 		case 44100:
 		default:
+#if NOS_MODE
+			set_sys_clock_khz(SYS_CLOCK_KHZ_LP_44K, true);
+#else
 			set_sys_clock_44k_family(SYS_CLOCK_KHZ_LP_44K);
+#endif
 			busy_wait_us(100);
 			vreg_set_voltage(V_CORE_LO);
 			busy_wait_us(50);

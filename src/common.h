@@ -21,6 +21,10 @@
 #define ENABLE_SRC 0
 #endif
 
+#ifndef NOS_MODE
+#define NOS_MODE 0
+#endif
+
 #define FIXED_HIGH_POWER_MODE (1)
 
 #define CORE1_FIR_MODE_HALF_BAND (0)
@@ -30,14 +34,23 @@
 // User Configurable ------------------------------------------------------------------
 
 // Test mode
-#define TEST_MODE (false)
+#define TEST_MODE (true)
 #define TEST_PIN1 (1)
-#define TEST_PIN2 (2)
+#define TEST_PIN2 (0)
 
+#define ONLY_44K48K (false) // 入力を44.1kHz/48kHzに制限trueにする
+
+#if ONLY_44K48K
+// String Desc.
+#define MFG_NAME ("Takazine")
+#define DEVICE_NAME ("Pico1 USB-DDC")
+#define WEBSITE_ADDR ("1234ABCDE")
+#else
 // String Desc.
 #define MFG_NAME ("Takazine")
 #define DEVICE_NAME ("Pico1 USBDDC")
 #define WEBSITE_ADDR ("123456789")
+#endif
 
 // Faster I2S slew rate
 #define I2S_SLEWRATE_FAST_ENABLE (true)
@@ -68,16 +81,24 @@
 
 // Upsampler control
 // Core0 ratio is for 48k family; 96k uses /2, 192k uses /4 (min 1).
-#if ENABLE_SRC
+#if NOS_MODE
+#define CORE0_UP_RATIO_HP (4)
+#define CORE0_UP_RATIO_LP (4)
+#elif ENABLE_SRC
 #define CORE0_UP_RATIO_HP (8)
 #define CORE0_UP_RATIO_LP (4)
 #else
 #define CORE0_UP_RATIO_HP (1)
 #define CORE0_UP_RATIO_LP (1)
 #endif
-// Core1 SRC ratio is retained for the legacy SRC build.
+// Core1 NOS ratio doubles the Core0 output rate.
+#if NOS_MODE
+#define CORE1_UP_RATIO_HP (2)
+#define CORE1_UP_RATIO_LP (2)
+#else
 #define CORE1_UP_RATIO_HP (1)
 #define CORE1_UP_RATIO_LP (1)
+#endif
 #define DEFAULT_GAIN_RATIO (0.88) // Adjust this according to your filter to avoid clipping.
 
 // ESS DAC Specific
@@ -104,11 +125,38 @@
 // User Configurable end ------------------------------------------------------------
 
 // システムクロック
-// Previous RP2350 clock values: 336000 / 208000 kHz.
+#if NOS_MODE
+// Core0 4x/2x plus Core1 2x NOS gives 352.8/384 kHz LRCK with PIO divider 2.
+// These PLL settings yield 90.4/98.25 MHz (+921/-549 ppm LRCK error).
+#if CORE1_UP_RATIO_HP == 2
+#define SYS_CLOCK_VCO_HZ_44K (1356000000u)
+#define SYS_CLOCK_PD1_44K (5u)
+#define SYS_CLOCK_PD2_44K (3u)
+#define SYS_CLOCK_VCO_HZ_48K (1572000000u)
+#define SYS_CLOCK_PD1_48K (4u)
+#define SYS_CLOCK_PD2_48K (4u)
+#define SYS_CLOCK_KHZ_44K (90400)
+#define SYS_CLOCK_KHZ_48K (98250)
+#define SYS_CLOCK_KHZ_LP_44K (90400)
+#define SYS_CLOCK_KHZ_LP_48K (98250)
+#else
+#define SYS_CLOCK_VCO_HZ_44K (948000000u)
+#define SYS_CLOCK_PD1_44K (7u)
+#define SYS_CLOCK_PD2_44K (1u)
+#define SYS_CLOCK_VCO_HZ_48K (1032000000u)
+#define SYS_CLOCK_PD1_48K (7u)
+#define SYS_CLOCK_PD2_48K (1u)
+#define SYS_CLOCK_KHZ_44K (135429)
+#define SYS_CLOCK_KHZ_48K (147429)
+#define SYS_CLOCK_KHZ_LP_44K (88200)
+#define SYS_CLOCK_KHZ_LP_48K (96000)
+#endif
+#else
 #define SYS_CLOCK_KHZ_44K (88200)
 #define SYS_CLOCK_KHZ_48K (96000)
 #define SYS_CLOCK_KHZ_LP_44K (88200)
 #define SYS_CLOCK_KHZ_LP_48K (96000)
+#endif
 
 // Core Voltage
 //#define V_CORE_HI VREG_VOLTAGE_1_50
@@ -181,13 +229,13 @@
 #define CORE1_PROCESS_US (2000)
 
 // エンドポイントバッファサイズ((96+1)kHz*1ms=97以上あればよい)
-#define SIZE_EP_BUFFER (384)
+#define SIZE_EP_BUFFER (512)
 
 // アップサンプリングバッファサイズ
 #if ENABLE_SRC
 #define SIZE_UPSAMPLE_CORE0 (8192) // Previous SRC queue capacity, samples per channel
 #else
-#define SIZE_UPSAMPLE_CORE0 (SIZE_EP_BUFFER * 2) // Core0-to-Core1 buffer, samples per channel
+#define SIZE_UPSAMPLE_CORE0 (SIZE_EP_BUFFER * 4) // Core0-to-Core1 buffer, samples per channel
 #endif
 
 // DMA転送バッファサイズ 3以上あればよい
@@ -298,7 +346,22 @@ inline uint16_t ratio_to_bitshift(uint16_t ratio)
 // アップサンプリング倍率取得関数(Core0)
 inline uint16_t get_ratio_upsampling_core0(uint32_t freq)
 {
-#if ENABLE_SRC
+#if NOS_MODE
+	uint16_t base = is_high_power_mode ? CORE0_UP_RATIO_HP : CORE0_UP_RATIO_LP;
+	switch (freq)
+	{
+	case 192000:
+	case 176400:
+	case 96000:
+	case 88200:
+		return base >> 1;
+	case 48000:
+	case 44100:
+		return base;
+	default:
+		return 1;
+	}
+#elif ENABLE_SRC
 	uint16_t base = is_high_power_mode ? CORE0_UP_RATIO_HP : CORE0_UP_RATIO_LP;
 	uint16_t ratio;
 	switch (freq)
@@ -329,7 +392,7 @@ inline uint16_t get_ratio_upsampling_core0(uint32_t freq)
 
 inline uint16_t get_ratio_upsampling_core1(void)
 {
-#if ENABLE_SRC
+#if ENABLE_SRC || NOS_MODE
 	uint16_t ratio = is_high_power_mode ? CORE1_UP_RATIO_HP : CORE1_UP_RATIO_LP;
 	if (ratio == 0)
 		return 1;

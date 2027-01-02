@@ -13,7 +13,7 @@
 #include <arm_math.h>
 #include "common.h"
 #include "upsampling.h"
-#if ENABLE_SRC
+#if ENABLE_SRC && !NOS_MODE
 #include "fft_fir_core0.h"
 #endif
 
@@ -70,7 +70,11 @@ struct audio_device_config
 		struct __packed
 		{
 			USB_Audio_StdDescriptor_Format_t core;
+#if ONLY_44K48K
+			USB_Audio_SampleFreq_t freqs[2]; // 44.1/48kHz対応のため配列数を2
+#else
 			USB_Audio_SampleFreq_t freqs[4]; // 44.1/48/88.2/96kHz対応のため配列数を2->4に増やす
+#endif
 		} format;
 	} as_audio;
 	struct __packed
@@ -88,7 +92,11 @@ struct audio_device_config
 		struct __packed
 		{
 			USB_Audio_StdDescriptor_Format_t core;
+#if ONLY_44K48K
+			USB_Audio_SampleFreq_t freqs[2]; // 44.1/48kHz対応のため配列数を2
+#else
 			USB_Audio_SampleFreq_t freqs[4]; // <- 44.1/48/88.2/96kHz対応のため配列数を4とする
+#endif
 		} format;
 	} as_audio_2;
 	struct __packed
@@ -204,10 +212,15 @@ static const struct audio_device_config audio_device_config =
 					.bSampleFrequencyType = count_of(audio_device_config.as_audio.format.freqs),
 				},
 				.freqs = {
+#if ONLY_44K48K
+					AUDIO_SAMPLE_FREQ(44100),
+					AUDIO_SAMPLE_FREQ(48000),
+#else
 					AUDIO_SAMPLE_FREQ(44100),
 					AUDIO_SAMPLE_FREQ(48000),
 					AUDIO_SAMPLE_FREQ(88200),
 					AUDIO_SAMPLE_FREQ(96000),
+#endif
 				},
 			},
 		},
@@ -267,7 +280,17 @@ static const struct audio_device_config audio_device_config =
 					.bBitResolution = 24, // 24bit
 					.bSampleFrequencyType = count_of(audio_device_config.as_audio_2.format.freqs),
 				},
-				.freqs = {AUDIO_SAMPLE_FREQ(44100), AUDIO_SAMPLE_FREQ(48000), AUDIO_SAMPLE_FREQ(88200), AUDIO_SAMPLE_FREQ(96000)},
+				.freqs = {
+#if ONLY_44K48K
+					AUDIO_SAMPLE_FREQ(44100),
+					AUDIO_SAMPLE_FREQ(48000),
+#else
+					AUDIO_SAMPLE_FREQ(44100),
+					AUDIO_SAMPLE_FREQ(48000),
+					AUDIO_SAMPLE_FREQ(88200),
+					AUDIO_SAMPLE_FREQ(96000),
+#endif
+				},
 			},
 		},
 		.ep1_2 = {.core = {
@@ -595,7 +618,7 @@ static void audio_cmd_packet(struct usb_endpoint *ep)
 					clear_ringbuffer(&buffer_ep_Rch);
 					clear_ringbuffer(&buffer_upsr_data_Lch_0);
 					clear_ringbuffer(&buffer_upsr_data_Rch_0);
-#if ENABLE_SRC
+#if ENABLE_SRC && !NOS_MODE
 					clear_bq_filter_delay();
 #endif
 					renew_clock(is_high_power_mode);
@@ -754,7 +777,7 @@ static void _as_audio_packet(struct usb_endpoint *ep)
 
 	static float ep_Lch[SIZE_EP_BUFFER];
 	static float ep_Rch[SIZE_EP_BUFFER];
-#if ENABLE_SRC
+#if ENABLE_SRC && !NOS_MODE
 	static uint32_t last_freq = 0;
 	static uint16_t last_ratio = 0;
 	static uint16_t last_ratio_core1 = 0;
@@ -767,7 +790,7 @@ static void _as_audio_packet(struct usb_endpoint *ep)
 
 	now_playing++; // この処理が来ているかどうかを確認するための変数
 
-#if ENABLE_SRC
+#if ENABLE_SRC && !NOS_MODE
 	bool power_mode = is_high_power_mode;
 	uint16_t ratio = get_ratio_upsampling_core0(audio_state.freq);
 	uint16_t ratio_core1 = get_ratio_upsampling_core1();

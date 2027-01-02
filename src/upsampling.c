@@ -13,8 +13,9 @@
 #include "common.h"
 #include "fft_fir_core0.h"
 #include "fft_fir_core1.h"
+#include "nos.h"
 
-#if ENABLE_SRC
+#if ENABLE_SRC && !NOS_MODE
 
 extern volatile bool is_high_power_mode;
 
@@ -537,6 +538,10 @@ fallback_iir:
 
 static int32_t copy_left[NO_SRC_COPY_BLOCK_SIZE];
 static int32_t copy_right[NO_SRC_COPY_BLOCK_SIZE];
+#if NOS_MODE
+static float nos_output_L[NO_SRC_COPY_BLOCK_SIZE * NOS_MAX_UP_RATIO];
+static float nos_output_R[NO_SRC_COPY_BLOCK_SIZE * NOS_MAX_UP_RATIO];
+#endif
 
 void init_upsampling_filter(void)
 {
@@ -556,6 +561,51 @@ void clear_core1_polyphase_state(void)
 
 void __not_in_flash_func(upsampling_process_core0)(void)
 {
+#if NOS_MODE
+    int64_t available = get_size_using(&buffer_ep_Lch);
+    int64_t available_right = get_size_using(&buffer_ep_Rch);
+    int64_t remain_L = get_size_remain(&buffer_upsr_data_Lch_0);
+    int64_t remain_R = get_size_remain(&buffer_upsr_data_Rch_0);
+    uint16_t ratio = get_ratio_upsampling_core0(audio_state.freq);
+
+    if (available_right < available)
+        available = available_right;
+    if (ratio == 0 || ratio > NOS_MAX_UP_RATIO)
+        return;
+
+    int64_t output_remain = (remain_L < remain_R) ? remain_L : remain_R;
+    if (output_remain < ratio)
+        return;
+
+    int64_t max_input_len = output_remain / ratio;
+    if (max_input_len > NO_SRC_COPY_BLOCK_SIZE)
+        max_input_len = NO_SRC_COPY_BLOCK_SIZE;
+    if (available > max_input_len)
+        available = max_input_len;
+    if (available <= 0)
+        return;
+
+    uint32_t input_len = (uint32_t)available;
+    uint32_t save = save_and_disable_interrupts();
+    ringbuf_read_array_no_spinlock(copy_left, input_len, &buffer_ep_Lch);
+    ringbuf_read_array_no_spinlock(copy_right, input_len, &buffer_ep_Rch);
+    restore_interrupts(save);
+
+    uint32_t produced = nos_upsample_stereo_block(
+        (float *)copy_left,
+        (float *)copy_right,
+        nos_output_L,
+        nos_output_R,
+        input_len,
+        ratio);
+    if (produced != input_len * ratio)
+        return;
+
+    save = save_and_disable_interrupts();
+    ringbuf_write_array_spinlock((int32_t *)nos_output_L, produced, &buffer_upsr_data_Lch_0);
+    ringbuf_write_array_spinlock((int32_t *)nos_output_R, produced, &buffer_upsr_data_Rch_0);
+    restore_interrupts(save);
+#else
     int64_t available = get_size_using(&buffer_ep_Lch);
     int64_t available_right = get_size_using(&buffer_ep_Rch);
     int64_t remain = get_size_remain(&buffer_upsr_data_Lch_0);
@@ -582,13 +632,21 @@ void __not_in_flash_func(upsampling_process_core0)(void)
     ringbuf_write_array_spinlock(copy_left, count, &buffer_upsr_data_Lch_0);
     ringbuf_write_array_spinlock(copy_right, count, &buffer_upsr_data_Rch_0);
     restore_interrupts(save);
+#endif
 }
 
 uint32_t __not_in_flash_func(upsampling_process_core1)(float *in_L, float *in_R, float *out_L, float *out_R, uint32_t length)
 {
+#if NOS_MODE
+    uint16_t ratio = get_ratio_upsampling_core1();
+    if (ratio <= NOS_MAX_UP_RATIO)
+        return nos_upsample_stereo_block(in_L, in_R, out_L, out_R, length, ratio);
+    return 0;
+#else
     memcpy(out_L, in_L, sizeof(float) * length);
     memcpy(out_R, in_R, sizeof(float) * length);
     return length;
+#endif
 }
 
 uint32_t upsampling_core1_get_block_len(void)

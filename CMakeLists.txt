@@ -54,6 +54,7 @@ set(PICO_EXTRAS_PATH ${CMAKE_CURRENT_SOURCE_DIR}/pico-extras)
 include(pico_extras_import.cmake)
 
 option(ENABLE_SRC "Enable the original oversampling SRC pipeline" OFF)
+option(NOS_MODE "Enable zero-order-hold upsampling to 352.8/384 kHz" OFF)
 
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
@@ -79,4 +80,10 @@ if(ENABLE_SRC)
     target_compile_definitions(Pico1DDC PRIVATE ENABLE_SRC=1)
 else()
     target_compile_definitions(Pico1DDC PRIVATE ENABLE_SRC=0)
+endif()
+
+if(NOS_MODE)
+    target_compile_definitions(Pico1DDC PRIVATE NOS_MODE=1)
+else()
+    target_compile_definitions(Pico1DDC PRIVATE NOS_MODE=0)
 endif()

@@ -37,13 +37,14 @@ set(PROJECT_SOURCES
         i2s_pio_interface.c
         transmit_to_dac.c
         upsampling.c
+        nos.c
         ringbuffer.c
         debug_with_gpio.c
         ess_specific.c
         nonblocking_i2c.c
 )
 
-if(ENABLE_SRC)
+if(ENABLE_SRC AND NOT NOS_MODE)
     list(APPEND PROJECT_SOURCES
         upsampling_coef.c
         fft_fir_coef.c
